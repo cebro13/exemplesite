@@ -1,0 +1,74 @@
+[
+    {
+        "id": "1772314655198",
+        "name": "Lingettes pour bébé",
+        "qty": "1",
+        "unit": "",
+        "category": "autre",
+        "checked": true,
+        "addedAt": 1772314655198
+    },
+    {
+        "id": "1772729679916",
+        "name": "Fourchette à bébé",
+        "qty": "1",
+        "unit": "",
+        "category": "autre",
+        "checked": true,
+        "addedAt": 1772729679916
+    },
+    {
+        "id": "1773070152696",
+        "name": "Kleenex",
+        "qty": "10",
+        "unit": "",
+        "category": "autre",
+        "checked": false,
+        "addedAt": 1773070152696
+    },
+    {
+        "id": "1773186954470",
+        "name": "Gigoteuse romane",
+        "qty": "1",
+        "unit": "",
+        "category": "autre",
+        "checked": true,
+        "addedAt": 1773186954470
+    },
+    {
+        "id": "1773337875536",
+        "name": "Couches",
+        "qty": "1",
+        "unit": "",
+        "category": "autre",
+        "checked": true,
+        "addedAt": 1773337875536
+    },
+    {
+        "id": "1773337881019",
+        "name": "Gâteries Poncho",
+        "qty": "1",
+        "unit": "",
+        "category": "autre",
+        "checked": true,
+        "addedAt": 1773337881019
+    },
+    {
+        "id": "1773346440634",
+        "name": "Riz",
+        "qty": "1",
+        "unit": "",
+        "category": "autre",
+        "checked": false,
+        "addedAt": 1773346440634
+    },
+    {
+        "id": "1773346448109",
+        "name": "Riz à sushi",
+        "qty": "1",
+        "unit": "",
+        "category": "epicerie",
+        "checked": false,
+        "addedAt": 1773346448109
+    }
+]

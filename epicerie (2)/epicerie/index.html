@@ -1,0 +1,1535 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#3d3028">
+    <title>🛒 La Liste</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+        :root {
+            --bg: #faf8f4; --bg-warm: #f0ece4; --brown: #3d3028; --brown-light: #6b5b4a;
+            --border: #e0dbd3; --card: #fff; --green: #4a7c59; --green-light: #e8f0eb;
+            --red: #8b3a3a; --red-light: #e8d5d5;
+            --muted: #999; --chip-bg: #e8e4dc;
+            --safe-top: env(safe-area-inset-top, 0px);
+            --safe-bottom: env(safe-area-inset-bottom, 0px);
+            --tab-h: 60px;
+        }
+        html { height: -webkit-fill-available; }
+        body {
+            font-family: 'Nunito', 'Segoe UI', sans-serif;
+            background: var(--bg); color: var(--brown);
+            min-height: 100dvh; -webkit-font-smoothing: antialiased;
+            overscroll-behavior: none;
+        }
+        #app {
+            max-width: 480px; margin: 0 auto; min-height: 100dvh;
+            background: linear-gradient(180deg, var(--bg) 0%, var(--bg-warm) 100%);
+            display: flex; flex-direction: column; position: relative;
+        }
+
+        /* ── BOTTOM TABS ── */
+        .tab-bar {
+            position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
+            width: 100%; max-width: 480px;
+            display: flex; background: var(--card);
+            border-top: 1px solid var(--border);
+            padding-bottom: var(--safe-bottom); z-index: 50;
+            box-shadow: 0 -2px 12px rgba(0,0,0,.06);
+        }
+        .tab {
+            flex: 1; display: flex; flex-direction: column; align-items: center;
+            justify-content: center; padding: 8px 0 6px; gap: 2px;
+            border: none; background: none; cursor: pointer;
+            font-family: inherit; color: var(--muted); transition: color .2s;
+        }
+        .tab.active { color: var(--green); }
+        .tab-icon { font-size: 22px; line-height: 1; }
+        .tab-label { font-size: 11px; font-weight: 700; }
+        .tab-spacer { height: calc(var(--tab-h) + var(--safe-bottom)); flex-shrink: 0; }
+
+        /* ── HEADER ── */
+        .header {
+            padding: calc(var(--safe-top) + 16px) 20px 14px;
+            background: linear-gradient(135deg, #5a4a3a, var(--brown));
+            color: #fff; position: sticky; top: 0; z-index: 20;
+        }
+        .header-top { display: flex; justify-content: space-between; align-items: center; }
+        .header h1 { font-size: 24px; font-weight: 800; letter-spacing: -0.5px; }
+        .header .sub { font-size: 12px; margin-top: 2px; opacity: .6; font-weight: 600; }
+        .icon-btn {
+            background: rgba(255,255,255,.12); border: none; color: #fff;
+            font-size: 18px; width: 38px; height: 38px; border-radius: 12px;
+            cursor: pointer; display: flex; align-items: center; justify-content: center;
+            transition: background .2s; position: relative;
+        }
+        .icon-btn:active { background: rgba(255,255,255,.25); }
+        .icon-btn.spinning { animation: spin .6s ease; }
+        .sync-info { font-size: 10px; opacity: .35; margin-top: 4px; }
+        .offline-dot { position: absolute; top: 5px; right: 5px; width: 8px; height: 8px; background: #e74c3c; border-radius: 50%; border: 2px solid var(--brown); }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* ── TOAST ── */
+        .toast {
+            position: fixed; top: 80px; left: 50%; transform: translateX(-50%) translateY(-20px);
+            background: var(--brown); color: #fff; padding: 10px 20px;
+            border-radius: 12px; font-size: 13px; font-weight: 700;
+            font-family: inherit; z-index: 100; opacity: 0;
+            transition: all .3s ease; pointer-events: none;
+            box-shadow: 0 4px 20px rgba(0,0,0,.2); white-space: nowrap;
+        }
+        .toast.visible { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+        .offline-banner {
+            background: #fff3cd; color: #856404; text-align: center;
+            padding: 5px 16px; font-size: 11px; font-weight: 700;
+        }
+
+        /* ── LIST VIEW: ACTION BAR ── */
+        .action-bar { display: flex; gap: 8px; padding: 10px 16px; flex-wrap: wrap; }
+        .action-btn {
+            padding: 8px 14px; border-radius: 20px; border: 2px solid transparent;
+            font-size: 13px; font-weight: 700; cursor: pointer;
+            font-family: inherit; white-space: nowrap; transition: all .2s;
+        }
+        .action-btn:active { transform: scale(.96); }
+        .btn-add { background: var(--green); color: #fff; }
+        .btn-add.active { background: var(--brown); }
+        .btn-hist { background: var(--card); color: var(--brown-light); border-color: var(--border); }
+        .btn-hist.active { background: var(--brown-light); color: #fff; border-color: var(--brown-light); }
+        .btn-clear { background: var(--card); color: var(--red); border-color: var(--red-light); }
+
+        /* ── PANELS ── */
+        .panel {
+            margin: 0 16px 8px; padding: 14px; background: var(--card);
+            border-radius: 16px; box-shadow: 0 2px 12px rgba(0,0,0,.06);
+            display: none; flex-direction: column; gap: 10px;
+        }
+        .panel.open { display: flex; }
+        .panel input[type="text"], .panel select {
+            padding: 11px 14px; border-radius: 12px; border: 2px solid var(--border);
+            font-size: 16px; font-family: inherit; outline: none;
+            width: 100%; transition: border-color .2s;
+        }
+        .panel input:focus, .panel select:focus { border-color: var(--green); }
+        .form-row { display: flex; gap: 10px; }
+        .form-group { display: flex; flex-direction: column; gap: 3px; }
+        .form-group.qty { flex: 0 0 65px; }
+        .form-group.unit { flex: 0 0 80px; }
+        .form-group.cat { flex: 1; min-width: 0; }
+        .form-label { font-size: 10px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+        .qty-input { text-align: center; }
+        .hint { font-size: 11px; color: var(--muted); line-height: 1.3; padding: 5px 10px; background: var(--bg); border-radius: 8px; }
+        .submit-btn {
+            padding: 11px; border-radius: 12px; border: none;
+            background: var(--green); color: #fff; font-size: 15px;
+            font-weight: 700; cursor: pointer; font-family: inherit;
+        }
+        .submit-btn:disabled { opacity: .35; }
+
+        /* ── HISTORY ── */
+        .hist-title { font-size: 13px; font-weight: 700; color: var(--brown-light); }
+        .chip-grid { display: flex; flex-wrap: wrap; gap: 7px; }
+        .chip {
+            padding: 6px 11px; border-radius: 20px; border: 2px solid #ddd;
+            background: var(--bg); font-size: 12px; font-family: inherit;
+            cursor: pointer; display: flex; align-items: center; gap: 5px;
+            font-weight: 600; color: var(--brown); transition: all .15s;
+        }
+        .chip:active { transform: scale(.95); }
+        .chip-count { font-size: 10px; opacity: .4; }
+
+        /* ── FILTER BAR ── */
+        .filter-bar {
+            display: flex; gap: 6px; padding: 4px 16px 6px;
+            overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none;
+        }
+        .filter-bar::-webkit-scrollbar { display: none; }
+        .filter-chip {
+            padding: 5px 11px; border-radius: 14px; border: none;
+            background: var(--chip-bg); font-size: 12px; font-weight: 700;
+            cursor: pointer; font-family: inherit; color: var(--brown-light);
+            white-space: nowrap; transition: all .15s; flex-shrink: 0;
+        }
+        .filter-chip.active { background: var(--brown); color: #fff; }
+
+        /* ── LIST ITEMS ── */
+        .list-area { flex: 1; padding: 0 16px 8px; }
+        .empty-state { text-align: center; padding: 40px 24px; }
+        .empty-icon { font-size: 44px; margin-bottom: 10px; }
+        .empty-text { color: var(--muted); font-size: 14px; line-height: 1.5; }
+        .cat-group { margin-bottom: 14px; }
+        .cat-header {
+            display: flex; align-items: center; gap: 8px;
+            padding: 7px 12px; border-left: 3px solid; margin-bottom: 5px;
+        }
+        .cat-label { font-size: 11px; font-weight: 800; flex: 1; text-transform: uppercase; letter-spacing: .5px; }
+        .cat-count { font-size: 10px; font-weight: 700; color: var(--muted); background: var(--chip-bg); padding: 2px 8px; border-radius: 10px; }
+
+        .item-outer { position: relative; overflow: hidden; border-radius: 12px; margin-bottom: 3px; }
+        .item-swipe-bg {
+            position: absolute; top: 0; right: 0; bottom: 0; width: 80px;
+            background: var(--red); display: flex; align-items: center;
+            justify-content: center; color: #fff; font-size: 18px; font-weight: 700; border-radius: 12px;
+        }
+        .item-row {
+            display: flex; align-items: center; gap: 10px;
+            padding: 10px 12px; background: var(--card); border-radius: 12px;
+            box-shadow: 0 1px 4px rgba(0,0,0,.04); transition: transform .2s ease, opacity .2s;
+            position: relative; z-index: 1; touch-action: pan-y;
+        }
+        .item-row.checked { opacity: .4; background: #f5f3ef; }
+        .checkbox {
+            width: 26px; height: 26px; border-radius: 8px;
+            border: 2px solid #d0cbc3; background: #fff; cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 13px; color: #fff; font-weight: 700; flex-shrink: 0; transition: all .15s;
+        }
+        .checkbox.checked { border-color: var(--green); background: var(--green); }
+        .item-info { flex: 1; display: flex; align-items: center; gap: 8px; cursor: pointer; min-width: 0; }
+        .item-row.checked .item-info { text-decoration: line-through; }
+        .item-name { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .item-qty-badge { font-size: 10px; font-weight: 700; color: var(--muted); background: var(--bg-warm); padding: 2px 7px; border-radius: 8px; flex-shrink: 0; white-space: nowrap; }
+        .edit-btn { background: none; border: none; font-size: 13px; color: #ccc; cursor: pointer; padding: 4px 6px; border-radius: 8px; flex-shrink: 0; }
+
+        /* ── EDIT ROW ── */
+        .edit-row {
+            display: flex; gap: 5px; padding: 7px 9px; background: var(--green-light);
+            border-radius: 12px; margin-bottom: 3px; align-items: center; flex-wrap: wrap;
+        }
+        .edit-row input[type="text"] { flex: 1; padding: 7px 9px; border: 2px solid var(--green); border-radius: 8px; font-size: 13px; font-family: inherit; outline: none; min-width: 70px; }
+        .edit-row .edit-qty { flex: 0 0 40px; text-align: center; padding: 7px 3px; border: 2px solid var(--green); border-radius: 8px; font-size: 13px; font-family: inherit; outline: none; }
+        .edit-row select { padding: 7px 3px; border-radius: 8px; border: 2px solid var(--green); font-family: inherit; font-size: 12px; outline: none; }
+        .edit-save, .edit-cancel { border: none; border-radius: 8px; padding: 7px 9px; font-size: 12px; font-weight: 700; cursor: pointer; font-family: inherit; }
+        .edit-save { background: var(--green); color: #fff; }
+        .edit-cancel { background: var(--border); color: var(--brown-light); }
+
+        .footer { padding: 10px 16px 4px; text-align: center; }
+        .clear-all-btn {
+            padding: 9px 20px; border-radius: 12px;
+            border: 2px solid var(--red-light); background: var(--card);
+            color: var(--red); font-size: 13px; font-weight: 700;
+            cursor: pointer; font-family: inherit;
+        }
+
+        /* ── MENU BANNER ── */
+        .menu-banner {
+            margin: 0 16px 8px; background: var(--card); border-radius: 16px;
+            box-shadow: 0 2px 12px rgba(0,0,0,.06); overflow: hidden;
+        }
+        .menu-banner-header {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 10px 14px; cursor: pointer; user-select: none;
+        }
+        .menu-banner-left { display: flex; align-items: center; gap: 8px; }
+        .menu-banner-title { font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: .5px; color: var(--brown); }
+        .menu-banner-count { font-size: 10px; font-weight: 700; color: var(--muted); background: var(--chip-bg); padding: 2px 8px; border-radius: 10px; }
+        .menu-banner-toggle { font-size: 12px; color: var(--muted); font-weight: 700; transition: transform .2s; }
+        .menu-banner-toggle.open { transform: rotate(180deg); }
+        .menu-banner-body { padding: 0 10px 10px; display: flex; flex-direction: column; gap: 6px; }
+        .menu-recipe {
+            display: flex; align-items: center; gap: 10px; padding: 8px 10px;
+            background: var(--bg); border-radius: 10px; transition: opacity .2s;
+        }
+        .menu-recipe.cooked { opacity: .35; }
+        .menu-recipe-emoji { font-size: 20px; flex-shrink: 0; }
+        .menu-recipe-info { flex: 1; min-width: 0; }
+        .menu-recipe-name { font-size: 13px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .menu-recipe.cooked .menu-recipe-name { text-decoration: line-through; }
+        .menu-recipe-meta { font-size: 10px; color: var(--muted); font-weight: 600; }
+        .menu-recipe-check {
+            width: 28px; height: 28px; border-radius: 8px; border: 2px solid #d0cbc3;
+            background: #fff; cursor: pointer; display: flex; align-items: center;
+            justify-content: center; font-size: 13px; color: #fff; flex-shrink: 0; transition: all .15s;
+        }
+        .menu-recipe-check.checked { border-color: var(--green); background: var(--green); }
+        .menu-recipe-remove {
+            background: none; border: none; font-size: 11px; color: #ccc;
+            cursor: pointer; padding: 4px; border-radius: 6px; flex-shrink: 0;
+        }
+        .menu-clear-btn {
+            align-self: center; padding: 5px 14px; border-radius: 10px; border: 1.5px solid var(--border);
+            background: var(--bg); color: var(--muted); font-size: 11px; font-weight: 700;
+            cursor: pointer; font-family: inherit; margin-top: 2px;
+        }
+
+        /* ── LOADING ── */
+        .loading { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 60vh; }
+        .spinner { width: 36px; height: 36px; border: 3px solid var(--border); border-top-color: var(--brown-light); border-radius: 50%; animation: spin .8s linear infinite; }
+        .loading p { margin-top: 14px; color: var(--brown-light); font-size: 14px; }
+
+        /* ═══════════════════════════════════════
+           STORE VIEW
+        ═══════════════════════════════════════ */
+        .store-header {
+            padding: calc(var(--safe-top) + 16px) 16px 12px;
+            background: linear-gradient(135deg, #3a5a4a, #2d4a3a);
+            color: #fff; position: sticky; top: 0; z-index: 20;
+        }
+        .store-header h1 { font-size: 24px; font-weight: 800; }
+        .store-header .sub { font-size: 12px; opacity: .6; margin-top: 2px; font-weight: 600; }
+
+        /* Search */
+        .store-search {
+            padding: 10px 16px; position: sticky; top: 0; z-index: 15;
+            background: var(--bg);
+        }
+        .search-wrap { position: relative; }
+        .search-input {
+            width: 100%; padding: 11px 14px 11px 38px; border: 2px solid var(--border);
+            border-radius: 14px; font-size: 15px; font-family: inherit;
+            background: var(--card); outline: none; transition: border-color .2s;
+        }
+        .search-input:focus { border-color: var(--green); }
+        .search-icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); font-size: 16px; color: var(--muted); pointer-events: none; }
+        .search-clear {
+            position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+            background: var(--chip-bg); border: none; width: 24px; height: 24px;
+            border-radius: 12px; font-size: 12px; cursor: pointer; color: var(--brown-light);
+            display: flex; align-items: center; justify-content: center;
+        }
+
+        /* Breadcrumb */
+        .breadcrumb {
+            display: flex; align-items: center; gap: 6px; padding: 6px 16px;
+            font-size: 12px; font-weight: 600; color: var(--muted);
+            overflow-x: auto; scrollbar-width: none; flex-wrap: nowrap;
+        }
+        .breadcrumb::-webkit-scrollbar { display: none; }
+        .bc-link { color: var(--green); cursor: pointer; white-space: nowrap; font-weight: 700; }
+        .bc-sep { opacity: .4; flex-shrink: 0; }
+        .bc-current { color: var(--brown); white-space: nowrap; }
+
+        /* Category grid */
+        .cat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 8px 16px; }
+        .cat-card {
+            background: var(--card); border-radius: 14px; padding: 16px 12px;
+            display: flex; flex-direction: column; align-items: center; gap: 8px;
+            cursor: pointer; border: 2px solid transparent;
+            box-shadow: 0 2px 8px rgba(0,0,0,.04); transition: all .15s;
+            text-align: center;
+        }
+        .cat-card:active { transform: scale(.97); }
+        .cat-card-emoji { font-size: 32px; }
+        .cat-card-label { font-size: 13px; font-weight: 700; color: var(--brown); line-height: 1.2; }
+        .cat-card-count { font-size: 11px; color: var(--muted); font-weight: 600; }
+
+        /* Sub-category list */
+        .sub-list { padding: 6px 16px; display: flex; flex-direction: column; gap: 6px; }
+        .sub-card {
+            background: var(--card); border-radius: 12px; padding: 13px 14px;
+            display: flex; align-items: center; justify-content: space-between;
+            cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,.04); transition: all .15s;
+        }
+        .sub-card:active { transform: scale(.98); }
+        .sub-card-label { font-size: 14px; font-weight: 700; }
+        .sub-card-right { display: flex; align-items: center; gap: 8px; }
+        .sub-card-count { font-size: 12px; color: var(--muted); font-weight: 600; }
+        .sub-card-arrow { color: var(--muted); font-size: 14px; }
+
+        /* Item grid in store */
+        .store-items { padding: 4px 16px; display: flex; flex-direction: column; gap: 3px; }
+        .store-item {
+            display: flex; align-items: center; gap: 10px;
+            padding: 10px 12px; background: var(--card); border-radius: 12px;
+            box-shadow: 0 1px 4px rgba(0,0,0,.04); transition: all .15s;
+        }
+        .store-item-name { flex: 1; font-size: 14px; font-weight: 600; }
+        .store-item-in-list { font-size: 10px; font-weight: 700; color: var(--green); background: var(--green-light); padding: 3px 8px; border-radius: 8px; }
+        .store-add-btn {
+            width: 32px; height: 32px; border-radius: 10px; border: 2px solid var(--green);
+            background: #fff; color: var(--green); font-size: 18px; font-weight: 700;
+            cursor: pointer; display: flex; align-items: center; justify-content: center;
+            transition: all .15s; flex-shrink: 0; font-family: inherit;
+        }
+        .store-add-btn:active { background: var(--green); color: #fff; }
+        .store-add-btn.in-list { background: var(--green-light); border-color: var(--green-light); color: var(--green); font-size: 14px; }
+
+        /* Add custom item */
+        .add-custom {
+            margin: 10px 16px; padding: 12px; background: var(--card);
+            border-radius: 12px; box-shadow: 0 1px 4px rgba(0,0,0,.04);
+            display: flex; gap: 8px; align-items: center;
+        }
+        .add-custom input {
+            flex: 1; padding: 9px 12px; border: 2px solid var(--border);
+            border-radius: 10px; font-size: 14px; font-family: inherit; outline: none;
+        }
+        .add-custom input:focus { border-color: var(--green); }
+        .add-custom button {
+            padding: 9px 14px; background: var(--green); color: #fff;
+            border: none; border-radius: 10px; font-size: 13px; font-weight: 700;
+            cursor: pointer; font-family: inherit; white-space: nowrap;
+        }
+        .add-custom button:disabled { opacity: .35; }
+
+        /* Search results */
+        .search-results-info { padding: 6px 16px; font-size: 12px; color: var(--muted); font-weight: 600; }
+
+        /* Store bottom spacer */
+        .store-bottom-space { height: 20px; }
+
+        /* ═══════════════════════════════════════
+           RECIPE VIEW
+        ═══════════════════════════════════════ */
+        .recipe-header {
+            padding: calc(var(--safe-top) + 16px) 16px 12px;
+            background: linear-gradient(135deg, #6b4a3a, #5a3a2a);
+            color: #fff; position: sticky; top: 0; z-index: 20;
+        }
+        .recipe-header h1 { font-size: 24px; font-weight: 800; }
+        .recipe-header .sub { font-size: 12px; opacity: .6; margin-top: 2px; font-weight: 600; }
+
+        .recipe-tags { display: flex; gap: 6px; padding: 8px 16px; overflow-x: auto; scrollbar-width: none; flex-wrap: nowrap; }
+        .recipe-tags::-webkit-scrollbar { display: none; }
+        .recipe-tag {
+            padding: 5px 12px; border-radius: 14px; border: none;
+            font-size: 12px; font-weight: 700; cursor: pointer;
+            font-family: inherit; white-space: nowrap; transition: all .15s; flex-shrink: 0;
+        }
+        .recipe-tag { background: var(--chip-bg); color: var(--brown-light); }
+        .recipe-tag.active { background: #5a3a2a; color: #fff; }
+
+        .recipe-cat-grid {
+            padding: 8px 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+        }
+        .recipe-cat-card {
+            background: var(--card); border-radius: 16px; padding: 16px 14px;
+            box-shadow: 0 2px 8px rgba(0,0,0,.04); cursor: pointer;
+            display: flex; flex-direction: column; align-items: center; text-align: center;
+            transition: all .15s; gap: 4px;
+        }
+        .recipe-cat-card:active { transform: scale(.96); }
+        .recipe-cat-emoji { font-size: 36px; line-height: 1; }
+        .recipe-cat-label { font-size: 13px; font-weight: 800; line-height: 1.2; }
+        .recipe-cat-count { font-size: 11px; color: var(--muted); font-weight: 600; }
+
+        .recipe-grid { padding: 4px 16px; display: flex; flex-direction: column; gap: 8px; }
+        .recipe-card {
+            background: var(--card); border-radius: 14px; padding: 14px;
+            box-shadow: 0 2px 8px rgba(0,0,0,.04); cursor: pointer;
+            display: flex; gap: 12px; align-items: flex-start; transition: all .15s;
+        }
+        .recipe-card:active { transform: scale(.98); }
+        .recipe-card-emoji { font-size: 32px; flex-shrink: 0; padding-top: 2px; }
+        .recipe-card-info { flex: 1; min-width: 0; }
+        .recipe-card-name { font-size: 14px; font-weight: 700; line-height: 1.3; }
+        .recipe-card-meta { font-size: 11px; color: var(--muted); margin-top: 3px; font-weight: 600; }
+        .recipe-card-tags { display: flex; gap: 4px; margin-top: 5px; flex-wrap: wrap; }
+        .recipe-card-tag { font-size: 10px; padding: 2px 7px; border-radius: 8px; background: var(--bg-warm); color: var(--brown-light); font-weight: 600; }
+
+        /* Recipe detail */
+        .recipe-detail { padding: 0 16px 16px; }
+        .recipe-back {
+            display: inline-flex; align-items: center; gap: 5px;
+            background: none; border: none; color: #fff; font-size: 13px;
+            font-weight: 700; cursor: pointer; font-family: inherit; padding: 4px 0; opacity: .8;
+        }
+        .recipe-detail-card {
+            background: var(--card); border-radius: 16px; padding: 18px;
+            box-shadow: 0 2px 12px rgba(0,0,0,.06); margin-bottom: 12px;
+        }
+        .recipe-detail-title { font-size: 20px; font-weight: 800; margin-bottom: 4px; }
+        .recipe-detail-meta { font-size: 13px; color: var(--muted); font-weight: 600; margin-bottom: 12px; }
+        .recipe-section-title { font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: .5px; color: var(--brown-light); margin-bottom: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
+        .recipe-ing-list { list-style: none; margin-bottom: 12px; }
+        .recipe-ing-item {
+            display: flex; align-items: center; gap: 8px; padding: 6px 0;
+            border-bottom: 1px solid #f5f3ef; font-size: 14px;
+        }
+        .recipe-ing-check { width: 20px; height: 20px; border-radius: 6px; border: 2px solid #d0cbc3; background: #fff; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 11px; cursor: pointer; }
+        .recipe-ing-check.checked { background: var(--green); border-color: var(--green); color: #fff; }
+        .recipe-ing-qty { font-weight: 700; color: var(--brown); min-width: 50px; text-align: right; font-size: 13px; }
+        .recipe-ing-name { flex: 1; }
+        .recipe-ing-staple { font-size: 10px; color: var(--muted); background: var(--bg-warm); padding: 1px 6px; border-radius: 6px; }
+        .recipe-step { display: flex; gap: 10px; margin-bottom: 10px; }
+        .recipe-step-num { width: 26px; height: 26px; border-radius: 50%; background: #5a3a2a; color: #fff; font-size: 12px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 1px; }
+        .recipe-step-text { font-size: 14px; line-height: 1.5; flex: 1; }
+        .recipe-add-all-btn {
+            width: 100%; padding: 14px; border-radius: 14px; border: none;
+            background: var(--green); color: #fff; font-size: 15px;
+            font-weight: 700; cursor: pointer; font-family: inherit;
+            display: flex; align-items: center; justify-content: center; gap: 8px;
+            box-shadow: 0 4px 12px rgba(74,124,89,.3); transition: all .15s;
+        }
+        .recipe-add-all-btn:active { transform: scale(.98); }
+        .recipe-skip-staples { display: flex; align-items: center; gap: 8px; padding: 8px 0; font-size: 13px; font-weight: 600; color: var(--brown-light); }
+        .recipe-skip-staples input { width: 18px; height: 18px; accent-color: var(--green); }
+
+        /* Star rating */
+        .recipe-stars { display: flex; gap: 2px; margin: 8px 0 4px; }
+        .recipe-star {
+            font-size: 28px; background: none; border: none; cursor: pointer;
+            padding: 0 2px; line-height: 1; transition: transform .1s; color: #d4c8b8;
+        }
+        .recipe-star.filled { color: #f5a623; }
+        .recipe-star:active { transform: scale(1.3); }
+        .recipe-stars-label { font-size: 12px; color: var(--muted); font-weight: 600; margin-bottom: 12px; }
+
+        /* Mini stars on cards */
+        .recipe-card-stars { display: flex; gap: 1px; font-size: 12px; line-height: 1; margin-top: 3px; }
+        .recipe-card-stars span { color: #f5a623; }
+
+        /* Sort / favorites bar */
+        .recipe-sort-bar {
+            display: flex; gap: 6px; padding: 4px 16px 8px; overflow-x: auto; scrollbar-width: none;
+        }
+        .recipe-sort-bar::-webkit-scrollbar { display: none; }
+        .recipe-sort-btn {
+            padding: 5px 12px; border-radius: 14px; border: none;
+            font-size: 12px; font-weight: 700; cursor: pointer;
+            font-family: inherit; white-space: nowrap; transition: all .15s; flex-shrink: 0;
+            background: var(--chip-bg); color: var(--brown-light);
+        }
+        .recipe-sort-btn.active { background: #5a3a2a; color: #fff; }
+
+        /* Swipe back indicator */
+        .swipe-back-indicator {
+            position: fixed; left: 0; top: 50%; transform: translateY(-50%);
+            width: 3px; height: 60px; background: rgba(90,58,42,.2); border-radius: 0 4px 4px 0;
+            z-index: 25; transition: all .15s;
+        }
+        .swipe-back-indicator.active { width: 6px; background: rgba(90,58,42,.5); }
+    </style>
+</head>
+<body>
+    <div id="app"></div>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+    <script src="./catalog.js"></script>
+    <script src="./recipes.js"></script>
+    <script>
+    // Safety fallback
+    if (typeof RECIPE_CATEGORIES === 'undefined') {
+        var RECIPE_CATEGORIES = [
+            {id:'poulet',label:'Poulet & volaille',emoji:'🍗'},
+            {id:'boeuf',label:'Bœuf',emoji:'🥩'},
+            {id:'porc',label:'Porc',emoji:'🐷'},
+            {id:'poisson',label:'Poisson & fruits de mer',emoji:'🐟'},
+            {id:'pates',label:'Pâtes',emoji:'🍝'},
+            {id:'vege',label:'Végétarien',emoji:'🥬'},
+            {id:'soupe',label:'Soupes',emoji:'🥣'},
+            {id:'mexicain',label:'Mexicain & tex-mex',emoji:'🌮'},
+            {id:'asiatique',label:'Asiatique',emoji:'🥡'},
+            {id:'dejeuner',label:'Déjeuner & brunch',emoji:'🍳'},
+            {id:'weekend',label:'Week-end & mijotés',emoji:'🍷'},
+        ];
+    }
+    if (typeof RECIPES === 'undefined') { var RECIPES = []; }
+    </script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.9/babel.min.js"></script>
+    <script type="text/babel">
+    const { useState, useEffect, useCallback, useRef, useMemo } = React;
+    const API_BASE = './api.php';
+
+    // ═══════════════════════════════════════════
+    //  BUILD CATEGORIES + AUTOCATEGORIZE FROM CATALOG
+    // ═══════════════════════════════════════════
+    const LIST_CATEGORIES = [
+        { id: 'fruits',      label: 'Fruits & légumes',     emoji: '🥬', color: '#4a7c59' },
+        { id: 'boulangerie', label: 'Boulangerie',          emoji: '🥖', color: '#b07d3b' },
+        { id: 'epicerie',    label: 'Épicerie & garde-manger', emoji: '🥫', color: '#6b5b4a' },
+        { id: 'boissons',    label: 'Boissons',             emoji: '🥤', color: '#5b6b8b' },
+        { id: 'surgeles',    label: 'Surgelés',             emoji: '🧊', color: '#4a7a8b' },
+        { id: 'laitier',     label: 'Produits laitiers',    emoji: '🧀', color: '#c4a35a' },
+        { id: 'viandes',     label: 'Viandes & poissons',   emoji: '🥩', color: '#8b3a3a' },
+        { id: 'autre',       label: 'Autre',                emoji: '🛒', color: '#7a6b7a' },
+    ];
+    const LIST_CAT_MAP = Object.fromEntries(LIST_CATEGORIES.map(c => [c.id, c]));
+    const UNITS = ['', 'g', 'kg', 'ml', 'L', 'lb', 'oz', 'tasse'];
+
+    // Build lookup from CATALOG
+    const COMMON_ITEMS = {};
+    if (typeof CATALOG !== 'undefined') {
+        CATALOG.forEach(function(cat) {
+            cat.subs.forEach(function(sub) {
+                sub.items.forEach(function(item) {
+                    COMMON_ITEMS[item.toLowerCase()] = cat.listCategory;
+                });
+            });
+        });
+    }
+
+    function autoCategorize(name) {
+        var lower = name.toLowerCase().trim();
+        if (COMMON_ITEMS[lower]) return COMMON_ITEMS[lower];
+        var stripped = lower.replace(/[sx]$/, '');
+        if (COMMON_ITEMS[stripped]) return COMMON_ITEMS[stripped];
+        var keys = Object.keys(COMMON_ITEMS);
+        for (var i = 0; i < keys.length; i++) {
+            if (lower.startsWith(keys[i] + ' ') || lower.startsWith(keys[i] + 's ')) return COMMON_ITEMS[keys[i]];
+        }
+        for (var i = 0; i < keys.length; i++) {
+            if (keys[i].length >= 4 && lower.includes(keys[i])) return COMMON_ITEMS[keys[i]];
+        }
+        return null;
+    }
+
+    // ═══════════════════════════════════════════
+    //  API
+    // ═══════════════════════════════════════════
+    async function apiGet(key, version) {
+        var url = version ? API_BASE+'?key='+key+'&version='+version : API_BASE+'?key='+key;
+        var res = await fetch(url);
+        if (res.status === 304) return { unchanged: true };
+        if (!res.ok) throw new Error('GET '+key+': '+res.status);
+        return res.json();
+    }
+    async function apiPost(key, data) {
+        var res = await fetch(API_BASE+'?key='+key, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data),
+        });
+        if (!res.ok) throw new Error('POST '+key+': '+res.status);
+        return res.json();
+    }
+    function localGet(key) { try { return JSON.parse(localStorage.getItem('liste_'+key)) || []; } catch(e) { return []; } }
+    function localSet(key, data) { try { localStorage.setItem('liste_'+key, JSON.stringify(data)); } catch(e) {} }
+
+    // ═══════════════════════════════════════════
+    //  SWIPE
+    // ═══════════════════════════════════════════
+    function SwipeItem({ children, onSwipeDelete }) {
+        var outerRef = useRef(null);
+        var stateRef = useRef({ startX:0, startY:0, swiped:false, tracking:false });
+        useEffect(function() {
+            var el = outerRef.current; if (!el) return;
+            var row = el.querySelector('.item-row'); if (!row) return;
+            function onStart(e) {
+                var t = e.touches[0];
+                stateRef.current = { startX:t.clientX, startY:t.clientY, swiped:false, tracking:false };
+                row.style.transition = 'none';
+            }
+            function onMove(e) {
+                var s = stateRef.current;
+                var t = e.touches[0];
+                var dx = t.clientX - s.startX;
+                var dy = t.clientY - s.startY;
+                if (!s.tracking) {
+                    if (Math.abs(dy) > Math.abs(dx)) return;
+                    s.tracking = true;
+                }
+                if (dx < -10) {
+                    e.preventDefault();
+                    row.style.transform = 'translateX('+Math.max(dx, -120)+'px)';
+                    s.swiped = dx < -70;
+                }
+            }
+            function onEnd() {
+                if (stateRef.current.swiped) {
+                    row.style.transition = 'transform .2s ease, opacity .2s ease';
+                    row.style.transform = 'translateX(-110%)';
+                    row.style.opacity = '0';
+                    setTimeout(function() { onSwipeDelete(); }, 200);
+                } else {
+                    row.style.transition = 'transform .2s ease';
+                    row.style.transform = '';
+                }
+            }
+            row.addEventListener('touchstart', onStart, {passive:true});
+            row.addEventListener('touchmove', onMove, {passive:false});
+            row.addEventListener('touchend', onEnd);
+            return function() { row.removeEventListener('touchstart',onStart); row.removeEventListener('touchmove',onMove); row.removeEventListener('touchend',onEnd); };
+        }, []);
+        return (<div ref={outerRef} className="item-outer"><div className="item-swipe-bg">🗑</div>{children}</div>);
+    }
+
+    // ═══════════════════════════════════════════
+    //  STORE VIEW
+    // ═══════════════════════════════════════════
+    function StoreView({ items, onAddItem, customProducts, onAddCustomProduct, showToastMsg }) {
+        var [search, setSearch] = useState('');
+        var [navCat, setNavCat] = useState(null);
+        var [navSub, setNavSub] = useState(null);
+
+        // ── Swipe-back gesture ──
+        var storeRef = useRef(null);
+        useEffect(function() {
+            var el = storeRef.current;
+            if (!el) return;
+            var sw = { startX: 0, startY: 0, active: false };
+            function onTS(e) { var t = e.touches[0]; if (t.clientX < 30) sw = { startX: t.clientX, startY: t.clientY, active: true }; }
+            function onTM(e) { if (sw.active && Math.abs(e.touches[0].clientY - sw.startY) > 50) sw.active = false; }
+            function onTE(e) { if (!sw.active) return; var dx = e.changedTouches[0].clientX - sw.startX; sw.active = false;
+                if (dx > 80) { if (navSub) setNavSub(null); else if (navCat) { setNavCat(null); setNavSub(null); } }
+            }
+            el.addEventListener('touchstart', onTS, { passive: true });
+            el.addEventListener('touchmove', onTM, { passive: true });
+            el.addEventListener('touchend', onTE, { passive: true });
+            return function() { el.removeEventListener('touchstart', onTS); el.removeEventListener('touchmove', onTM); el.removeEventListener('touchend', onTE); };
+        });
+
+        // Merge custom products into catalog
+        var fullCatalog = useMemo(function() {
+            if (!customProducts || customProducts.length === 0) return CATALOG;
+            // Clone catalog and inject custom items
+            var clone = CATALOG.map(function(cat) {
+                return { ...cat, subs: cat.subs.map(function(sub) { return { ...sub, items: [...sub.items] }; }) };
+            });
+            customProducts.forEach(function(cp) {
+                var cat = clone.find(function(c) { return c.id === cp.catId; });
+                if (cat) {
+                    var sub = cat.subs.find(function(s) { return s.id === cp.subId; });
+                    if (sub && sub.items.indexOf(cp.name) === -1) {
+                        sub.items.push(cp.name);
+                    }
+                }
+            });
+            return clone;
+        }, [customProducts]);
+
+        var itemNamesLower = useMemo(function() {
+            return new Set(items.map(function(i) { return i.name.toLowerCase(); }));
+        }, [items]);
+
+        // Search
+        var searchResults = useMemo(function() {
+            if (search.length < 2) return null;
+            var q = search.toLowerCase();
+            var results = [];
+            fullCatalog.forEach(function(cat) {
+                cat.subs.forEach(function(sub) {
+                    sub.items.forEach(function(item) {
+                        if (item.toLowerCase().includes(q)) {
+                            results.push({ name: item, catId: cat.id, catLabel: cat.label, catEmoji: cat.emoji, listCat: cat.listCategory });
+                        }
+                    });
+                });
+            });
+            return results;
+        }, [search, fullCatalog]);
+
+        function handleAdd(name, listCategory) {
+            onAddItem(name, listCategory);
+            showToastMsg('✓ ' + name + ' ajouté!');
+        }
+
+        function isInList(name) { return itemNamesLower.has(name.toLowerCase()); }
+
+        // Current nav state
+        var currentCat = navCat ? fullCatalog.find(function(c) { return c.id === navCat; }) : null;
+        var currentSub = (currentCat && navSub) ? currentCat.subs.find(function(s) { return s.id === navSub; }) : null;
+
+        // Custom add state
+        var [customName, setCustomName] = useState('');
+
+        function handleAddCustom() {
+            if (!customName.trim() || !currentCat || !currentSub) return;
+            onAddCustomProduct(customName.trim(), currentCat.id, currentSub.id);
+            handleAdd(customName.trim(), currentCat.listCategory);
+            setCustomName('');
+        }
+
+        return (<div ref={storeRef}>
+            {(navCat || navSub) && <div className="swipe-back-indicator" />}
+            <div className="store-header">
+                <h1>🏪 Épicerie</h1>
+                <p className="sub">Parcourir le catalogue et ajouter à la liste</p>
+            </div>
+
+            <div className="store-search">
+                <div className="search-wrap">
+                    <span className="search-icon">🔍</span>
+                    <input className="search-input" type="text" placeholder="Rechercher un produit..." value={search} onChange={function(e) { setSearch(e.target.value); }} />
+                    {search && <button className="search-clear" onClick={function() { setSearch(''); }}>✕</button>}
+                </div>
+            </div>
+
+            {/* Search mode */}
+            {searchResults !== null ? (<>
+                <p className="search-results-info">
+                    {searchResults.length === 0 ? 'Aucun résultat pour "'+search+'"' : searchResults.length + ' résultat' + (searchResults.length > 1 ? 's' : '') + ' pour "' + search + '"'}
+                </p>
+                <div className="store-items">
+                    {searchResults.slice(0, 50).map(function(r, i) {
+                        var inList = isInList(r.name);
+                        return (<div key={i} className="store-item">
+                            <span style={{fontSize:18}}>{r.catEmoji}</span>
+                            <span className="store-item-name">{r.name}</span>
+                            {inList && <span className="store-item-in-list">✓ dans la liste</span>}
+                            <button className={'store-add-btn' + (inList ? ' in-list' : '')} onClick={function() { handleAdd(r.name, r.listCat); }}>
+                                {inList ? '+' : '+'}
+                            </button>
+                        </div>);
+                    })}
+                </div>
+            </>) : (<>
+                {/* Breadcrumb */}
+                {navCat && (
+                    <div className="breadcrumb">
+                        <span className="bc-link" onClick={function() { setNavCat(null); setNavSub(null); }}>Rayons</span>
+                        {currentCat && (<>
+                            <span className="bc-sep">›</span>
+                            {navSub ? (
+                                <span className="bc-link" onClick={function() { setNavSub(null); }}>{currentCat.emoji} {currentCat.label}</span>
+                            ) : (
+                                <span className="bc-current">{currentCat.emoji} {currentCat.label}</span>
+                            )}
+                        </>)}
+                        {currentSub && (<>
+                            <span className="bc-sep">›</span>
+                            <span className="bc-current">{currentSub.label}</span>
+                        </>)}
+                    </div>
+                )}
+
+                {/* Level 1: Categories */}
+                {!navCat && (
+                    <div className="cat-grid">
+                        {fullCatalog.map(function(cat) {
+                            var totalItems = cat.subs.reduce(function(sum, s) { return sum + s.items.length; }, 0);
+                            return (<div key={cat.id} className="cat-card" style={{borderColor: cat.color + '33'}} onClick={function() { setNavCat(cat.id); }}>
+                                <span className="cat-card-emoji">{cat.emoji}</span>
+                                <span className="cat-card-label">{cat.label}</span>
+                                <span className="cat-card-count">{totalItems} produits</span>
+                            </div>);
+                        })}
+                    </div>
+                )}
+
+                {/* Level 2: Subcategories */}
+                {navCat && !navSub && currentCat && (
+                    <div className="sub-list">
+                        {currentCat.subs.map(function(sub) {
+                            return (<div key={sub.id} className="sub-card" onClick={function() { setNavSub(sub.id); }}>
+                                <span className="sub-card-label">{sub.label}</span>
+                                <div className="sub-card-right">
+                                    <span className="sub-card-count">{sub.items.length}</span>
+                                    <span className="sub-card-arrow">›</span>
+                                </div>
+                            </div>);
+                        })}
+                    </div>
+                )}
+
+                {/* Level 3: Items */}
+                {navCat && navSub && currentSub && (<>
+                    <div className="store-items">
+                        {currentSub.items.map(function(item, i) {
+                            var inList = isInList(item);
+                            return (<div key={i} className="store-item">
+                                <span className="store-item-name">{item}</span>
+                                {inList && <span className="store-item-in-list">✓ dans la liste</span>}
+                                <button className={'store-add-btn' + (inList ? ' in-list' : '')} onClick={function() { handleAdd(item, currentCat.listCategory); }}>+</button>
+                            </div>);
+                        })}
+                    </div>
+                    <div className="add-custom">
+                        <input type="text" placeholder="Ajouter un produit ici..." value={customName} onChange={function(e) { setCustomName(e.target.value); }} onKeyDown={function(e) { if (e.key === 'Enter') handleAddCustom(); }} />
+                        <button onClick={handleAddCustom} disabled={!customName.trim()}>+ Ajouter</button>
+                    </div>
+                </>)}
+            </>)}
+
+            <div className="store-bottom-space" />
+            <div className="tab-spacer" />
+        </div>);
+    }
+
+    // ═══════════════════════════════════════════
+    //  RECIPE VIEW (avec navigation par catégories)
+    // ═══════════════════════════════════════════
+    function RecipeView({ items, onAddItems, onPlanRecipe, showToastMsg }) {
+        var [search, setSearch] = useState('');
+        var [activeCat, setActiveCat] = useState(null);
+        var [selectedRecipe, setSelectedRecipe] = useState(null);
+        var [skipStaples, setSkipStaples] = useState(true);
+        var [checkedIngs, setCheckedIngs] = useState({});
+        var [sortMode, setSortMode] = useState('default'); // default, rated, time
+        var [ratings, setRatings] = useState(function() {
+            try { return JSON.parse(localStorage.getItem('liste_ratings')) || {}; } catch(e) { return {}; }
+        });
+
+        // ── Persist ratings ──
+        function setRating(recipeId, stars) {
+            var updated = Object.assign({}, ratings);
+            if (updated[recipeId] === stars) { delete updated[recipeId]; } // tap same star = remove
+            else { updated[recipeId] = stars; }
+            setRatings(updated);
+            try { localStorage.setItem('liste_ratings', JSON.stringify(updated)); } catch(e) {}
+        }
+
+        // ── Swipe-back gesture ──
+        var swipeRef = useRef({ startX: 0, startY: 0, active: false });
+        var containerRef = useRef(null);
+        useEffect(function() {
+            var el = containerRef.current;
+            if (!el) return;
+            function onTouchStart(e) {
+                var t = e.touches[0];
+                // Only trigger from left 30px edge
+                if (t.clientX < 30) {
+                    swipeRef.current = { startX: t.clientX, startY: t.clientY, active: true };
+                }
+            }
+            function onTouchMove(e) {
+                if (!swipeRef.current.active) return;
+                var dx = e.touches[0].clientX - swipeRef.current.startX;
+                var dy = Math.abs(e.touches[0].clientY - swipeRef.current.startY);
+                if (dy > 50) { swipeRef.current.active = false; }
+            }
+            function onTouchEnd(e) {
+                if (!swipeRef.current.active) return;
+                var dx = e.changedTouches[0].clientX - swipeRef.current.startX;
+                swipeRef.current.active = false;
+                if (dx > 80) { goBack(); }
+            }
+            el.addEventListener('touchstart', onTouchStart, { passive: true });
+            el.addEventListener('touchmove', onTouchMove, { passive: true });
+            el.addEventListener('touchend', onTouchEnd, { passive: true });
+            return function() {
+                el.removeEventListener('touchstart', onTouchStart);
+                el.removeEventListener('touchmove', onTouchMove);
+                el.removeEventListener('touchend', onTouchEnd);
+            };
+        });
+
+        // ── Sorted/filtered recipes ──
+        var recipesForCat = useMemo(function() {
+            if (!activeCat) return [];
+            var list = RECIPES.filter(function(r) { return r.cat === activeCat; });
+            return sortRecipes(list, sortMode, ratings);
+        }, [activeCat, sortMode, ratings]);
+
+        function sortRecipes(list, mode, rats) {
+            if (mode === 'rated') {
+                return list.slice().sort(function(a, b) { return (rats[b.id] || 0) - (rats[a.id] || 0); });
+            }
+            if (mode === 'time') {
+                return list.slice().sort(function(a, b) { return a.time - b.time; });
+            }
+            return list;
+        }
+
+        var searchResults = useMemo(function() {
+            if (search.length < 2) return null;
+            var q = search.toLowerCase();
+            var res = RECIPES.filter(function(r) {
+                return r.name.toLowerCase().includes(q) ||
+                    r.tags.some(function(t) { return t.includes(q); }) ||
+                    r.ingredients.some(function(ing) { return ing.name.toLowerCase().includes(q); });
+            });
+            return sortRecipes(res, sortMode, ratings);
+        }, [search, sortMode, ratings]);
+
+        // Favorites = all rated recipes
+        var favorites = useMemo(function() {
+            if (sortMode !== 'favorites') return null;
+            var rated = RECIPES.filter(function(r) { return ratings[r.id]; });
+            rated.sort(function(a, b) { return (ratings[b.id] || 0) - (ratings[a.id] || 0); });
+            return rated;
+        }, [sortMode, ratings]);
+
+        var catCounts = useMemo(function() {
+            var c = {};
+            RECIPES.forEach(function(r) { c[r.cat] = (c[r.cat]||0) + 1; });
+            return c;
+        }, []);
+
+        var favCount = useMemo(function() {
+            return Object.keys(ratings).length;
+        }, [ratings]);
+
+        function openRecipe(r) { setSelectedRecipe(r); setCheckedIngs({}); }
+        function toggleIng(idx) { setCheckedIngs(function(p) { var n = Object.assign({},p); n[idx] = !n[idx]; return n; }); }
+        function goBack() {
+            if (selectedRecipe) { setSelectedRecipe(null); }
+            else if (activeCat) { setActiveCat(null); setSearch(''); }
+            else if (sortMode === 'favorites') { setSortMode('default'); }
+        }
+
+        function addIngredientsToList() {
+            if (!selectedRecipe) return;
+            var toAdd = selectedRecipe.ingredients.filter(function(ing, i) {
+                if (skipStaples && ing.staple) return false;
+                if (checkedIngs[i]) return false;
+                return true;
+            });
+            if (toAdd.length === 0) { showToastMsg('⚠️ Aucun ingrédient à ajouter'); return; }
+            onAddItems(toAdd.map(function(ing) {
+                return { name: ing.name, qty: String(ing.qty), unit: ing.unit || '' };
+            }));
+            onPlanRecipe(selectedRecipe);
+            var n = toAdd.length;
+            showToastMsg('✅ ' + n + ' ingrédient' + (n>1?'s':'') + ' ajouté' + (n>1?'s':'') + ' à la liste!');
+            setSelectedRecipe(null);
+        }
+
+        var itemNamesLower = useMemo(function() {
+            return new Set(items.map(function(i) { return i.name.toLowerCase(); }));
+        }, [items]);
+
+        // ── Star component ──
+        function StarRating({ recipeId }) {
+            var current = ratings[recipeId] || 0;
+            return (<div>
+                <div className="recipe-stars">
+                    {[1,2,3,4,5].map(function(s) {
+                        return (<button key={s} className={'recipe-star' + (s <= current ? ' filled' : '')}
+                            onClick={function(e) { e.stopPropagation(); setRating(recipeId, s); }}>★</button>);
+                    })}
+                </div>
+                <p className="recipe-stars-label">{current ? (current + '/5 — ' + ['','Bof','Correct','Bon','Très bon','Excellent'][current]) : 'Pas encore noté'}</p>
+            </div>);
+        }
+
+        function MiniStars({ recipeId }) {
+            var r = ratings[recipeId];
+            if (!r) return null;
+            return (<div className="recipe-card-stars">{Array.from({length:r}, function(_,i){return <span key={i}>★</span>;})}</div>);
+        }
+
+        // Helper: can go back?
+        var canGoBack = selectedRecipe || activeCat || sortMode === 'favorites' || (searchResults && searchResults.length >= 0);
+
+        // ── RECIPE DETAIL ──
+        if (selectedRecipe) {
+            var r = selectedRecipe;
+            var catObj = RECIPE_CATEGORIES.find(function(c){return c.id===r.cat;});
+            return (<div ref={containerRef}>
+                {canGoBack && <div className="swipe-back-indicator" />}
+                <div className="recipe-header">
+                    <button className="recipe-back" onClick={goBack}>← {catObj ? catObj.label : 'Retour'}</button>
+                    <h1>{r.emoji} {r.name}</h1>
+                    <p className="sub">⏱ {r.time} min · 👤 {r.portions} portions</p>
+                </div>
+                <div className="recipe-detail">
+                    <div className="recipe-detail-card">
+                        <StarRating recipeId={r.id} />
+                        <p className="recipe-section-title" style={{borderTop:'none',paddingTop:0}}>Ingrédients</p>
+                        <div className="recipe-skip-staples">
+                            <input type="checkbox" checked={skipStaples} onChange={function(){setSkipStaples(!skipStaples);}} id="skip-s" />
+                            <label htmlFor="skip-s">Exclure les essentiels (sel, poivre, huile...)</label>
+                        </div>
+                        <ul className="recipe-ing-list">
+                            {r.ingredients.map(function(ing, i) {
+                                var isStaple = ing.staple;
+                                var inList = itemNamesLower.has(ing.name.toLowerCase());
+                                var excluded = (skipStaples && isStaple) || checkedIngs[i];
+                                return (<li key={i} className="recipe-ing-item" style={excluded?{opacity:.4}:{}}>
+                                    <button className={'recipe-ing-check'+(checkedIngs[i]?' checked':'')} onClick={function(){toggleIng(i);}}>{checkedIngs[i]?'✓':''}</button>
+                                    <span className="recipe-ing-qty">{ing.qty} {ing.unit}</span>
+                                    <span className="recipe-ing-name">{ing.name}</span>
+                                    {inList && <span className="recipe-ing-staple">dans la liste</span>}
+                                    {isStaple && !inList && <span className="recipe-ing-staple">essentiel</span>}
+                                </li>);
+                            })}
+                        </ul>
+                        <p className="recipe-section-title">Étapes</p>
+                        {r.steps.map(function(step, i) {
+                            return (<div key={i} className="recipe-step">
+                                <span className="recipe-step-num">{i+1}</span>
+                                <span className="recipe-step-text">{step}</span>
+                            </div>);
+                        })}
+                    </div>
+                    <button className="recipe-add-all-btn" onClick={addIngredientsToList}>
+                        🛒 Ajouter les ingrédients à la liste
+                    </button>
+                    <p style={{textAlign:'center',fontSize:11,color:'#999',marginTop:6}}>Cochez les items que vous avez déjà pour les exclure</p>
+                </div>
+                <div className="tab-spacer" />
+            </div>);
+        }
+
+        // ── FAVORITES VIEW ──
+        if (sortMode === 'favorites') {
+            var favList = favorites || [];
+            return (<div ref={containerRef}>
+                {<div className="swipe-back-indicator" />}
+                <div className="recipe-header">
+                    <button className="recipe-back" onClick={goBack}>← Catégories</button>
+                    <h1>⭐ Mes favoris</h1>
+                    <p className="sub">{favList.length} recette{favList.length>1?'s':''} notée{favList.length>1?'s':''}</p>
+                </div>
+                <div className="recipe-grid">
+                    {favList.length === 0 && <p style={{textAlign:'center',color:'#999',padding:20}}>Aucune recette notée encore. Ouvre une recette et donne-lui des étoiles!</p>}
+                    {favList.map(function(r) {
+                        return (<div key={r.id} className="recipe-card" onClick={function(){openRecipe(r);}}>
+                            <span className="recipe-card-emoji">{r.emoji}</span>
+                            <div className="recipe-card-info">
+                                <p className="recipe-card-name">{r.name}</p>
+                                <p className="recipe-card-meta">⏱ {r.time} min · 👤 {r.portions} portions</p>
+                                <MiniStars recipeId={r.id} />
+                            </div>
+                        </div>);
+                    })}
+                </div>
+                <div className="store-bottom-space" />
+                <div className="tab-spacer" />
+            </div>);
+        }
+
+        // ── RECIPE LIST (for a category or search) ──
+        var showList = activeCat || searchResults;
+        if (showList) {
+            var listToShow = searchResults || recipesForCat;
+            var catObj2 = activeCat ? RECIPE_CATEGORIES.find(function(c){return c.id===activeCat;}) : null;
+            var title = searchResults ? ('🔍 ' + listToShow.length + ' résultat' + (listToShow.length>1?'s':'')) : (catObj2 ? catObj2.emoji + ' ' + catObj2.label : '');
+            return (<div ref={containerRef}>
+                {canGoBack && <div className="swipe-back-indicator" />}
+                <div className="recipe-header">
+                    {!searchResults && <button className="recipe-back" onClick={goBack}>← Catégories</button>}
+                    <h1>{title}</h1>
+                    <p className="sub">{listToShow.length} recette{listToShow.length>1?'s':''}</p>
+                </div>
+                <div className="store-search">
+                    <div className="search-wrap">
+                        <span className="search-icon">🔍</span>
+                        <input className="search-input" type="text" placeholder="Chercher une recette ou un ingrédient..." value={search} onChange={function(e){setSearch(e.target.value);}} />
+                        {search && <button className="search-clear" onClick={function(){setSearch('');}}>✕</button>}
+                    </div>
+                </div>
+                <div className="recipe-sort-bar">
+                    <button className={'recipe-sort-btn'+(sortMode==='default'?' active':'')} onClick={function(){setSortMode('default');}}>Par défaut</button>
+                    <button className={'recipe-sort-btn'+(sortMode==='rated'?' active':'')} onClick={function(){setSortMode('rated');}}>⭐ Mieux notées</button>
+                    <button className={'recipe-sort-btn'+(sortMode==='time'?' active':'')} onClick={function(){setSortMode('time');}}>⏱ Plus rapides</button>
+                </div>
+                <div className="recipe-grid">
+                    {listToShow.length === 0 && <p style={{textAlign:'center',color:'#999',padding:20}}>Aucune recette trouvée.</p>}
+                    {listToShow.map(function(r) {
+                        return (<div key={r.id} className="recipe-card" onClick={function(){openRecipe(r);}}>
+                            <span className="recipe-card-emoji">{r.emoji}</span>
+                            <div className="recipe-card-info">
+                                <p className="recipe-card-name">{r.name}</p>
+                                <p className="recipe-card-meta">⏱ {r.time} min · 👤 {r.portions} portions · {r.ingredients.length} ing.</p>
+                                <div style={{display:'flex',gap:6,alignItems:'center',flexWrap:'wrap'}}>
+                                    <div className="recipe-card-tags">
+                                        {r.tags.map(function(t){return <span key={t} className="recipe-card-tag">{t}</span>;})}
+                                    </div>
+                                    <MiniStars recipeId={r.id} />
+                                </div>
+                            </div>
+                        </div>);
+                    })}
+                </div>
+                <div className="store-bottom-space" />
+                <div className="tab-spacer" />
+            </div>);
+        }
+
+        // ── CATEGORY GRID (home) ──
+        return (<div ref={containerRef}>
+            <div className="recipe-header">
+                <h1>👨‍🍳 Recettes</h1>
+                <p className="sub">{RECIPES.length} recettes — ajoute les ingrédients en un tap</p>
+            </div>
+            <div className="store-search">
+                <div className="search-wrap">
+                    <span className="search-icon">🔍</span>
+                    <input className="search-input" type="text" placeholder="Chercher une recette ou un ingrédient..." value={search} onChange={function(e){setSearch(e.target.value);}} />
+                    {search && <button className="search-clear" onClick={function(){setSearch('');}}>✕</button>}
+                </div>
+            </div>
+            <div className="recipe-cat-grid">
+                <div className="recipe-cat-card" style={{background:'linear-gradient(135deg,#f5a623,#e8961e)',color:'#fff'}} onClick={function(){setSortMode('favorites');}}>
+                    <span className="recipe-cat-emoji">⭐</span>
+                    <p className="recipe-cat-label" style={{color:'#fff'}}>Mes favoris</p>
+                    <p className="recipe-cat-count" style={{color:'rgba(255,255,255,.8)'}}>{favCount} recette{favCount>1?'s':''}</p>
+                </div>
+                {RECIPE_CATEGORIES.map(function(cat) {
+                    var count = catCounts[cat.id] || 0;
+                    return (<div key={cat.id} className="recipe-cat-card" onClick={function(){setActiveCat(cat.id);}}>
+                        <span className="recipe-cat-emoji">{cat.emoji}</span>
+                        <p className="recipe-cat-label">{cat.label}</p>
+                        <p className="recipe-cat-count">{count} recette{count>1?'s':''}</p>
+                    </div>);
+                })}
+            </div>
+            <div className="store-bottom-space" />
+            <div className="tab-spacer" />
+        </div>);
+    }
+
+    // ═══════════════════════════════════════════
+    //  LIST VIEW
+    // ═══════════════════════════════════════════
+    function ListView({ items, history, plannedRecipes, savePlannedRecipes, saveItems, saveHistory, trackItem, loadData, syncing, offline, lastSync, showToastMsg }) {
+        var [newItem, setNewItem] = useState('');
+        var [newQty, setNewQty] = useState('1');
+        var [newUnit, setNewUnit] = useState('');
+        var [newCat, setNewCat] = useState('autre');
+        var [showAdd, setShowAdd] = useState(false);
+        var [showHist, setShowHist] = useState(false);
+        var [filterCat, setFilterCat] = useState('all');
+        var [editing, setEditing] = useState(null);
+        var [editName, setEditName] = useState('');
+        var [editQty, setEditQty] = useState('');
+        var [editUnit, setEditUnit] = useState('');
+        var [editCat, setEditCat] = useState('');
+        var [menuOpen, setMenuOpen] = useState(true);
+        var inputRef = useRef(null);
+
+        var handleItemInput = function(val) { setNewItem(val); setNewCat(autoCategorize(val) || 'autre'); };
+
+        var addItem = function() {
+            var raw = newItem.trim(); if (!raw) return;
+            var parts = raw.includes(',') ? raw.split(',').map(function(s){return s.trim();}).filter(Boolean) : [raw];
+            var ni = parts.map(function(name, i) {
+                var cat = i === 0 ? newCat : (autoCategorize(name) || 'autre');
+                return {id:(Date.now()+i).toString(), name:name, qty:i===0?(newQty||'1'):'1', unit:i===0?newUnit:'', category:cat, checked:false, addedAt:Date.now()};
+            });
+            saveItems([].concat(items, ni));
+            parts.forEach(function(name, i) { trackItem(name, i===0?newCat:(autoCategorize(name)||'autre')); });
+            if (parts.length > 1) showToastMsg('✓ '+parts.length+' items ajoutés!');
+            setNewItem(''); setNewQty('1'); setNewUnit(''); setNewCat('autre');
+            inputRef.current && inputRef.current.focus();
+        };
+
+        var addFromHistory = function(h) {
+            saveItems([].concat(items, [{id:Date.now().toString(), name:h.name, qty:'1', unit:'', category:h.category, checked:false, addedAt:Date.now()}]));
+            trackItem(h.name, h.category); setShowHist(false);
+        };
+
+        var toggleItem = function(id) { saveItems(items.map(function(i) { return i.id===id ? Object.assign({}, i, {checked:!i.checked}) : i; })); };
+        var removeItem = function(id) { saveItems(items.filter(function(i) { return i.id!==id; })); };
+        var clearChecked = function() { saveItems(items.filter(function(i) { return !i.checked; })); };
+        var clearAll = function() { if (items.length > 0 && confirm('Vider toute la liste?')) saveItems([]); };
+        var handleKey = function(e) { if (e.key==='Enter') addItem(); };
+
+        var startEdit = function(item) { setEditing(item.id); setEditName(item.name); setEditQty(item.qty||'1'); setEditUnit(item.unit||''); setEditCat(item.category); };
+        var cancelEdit = function() { setEditing(null); };
+        var saveEdit = function() {
+            if (!editName.trim()) return;
+            var dc = autoCategorize(editName) || editCat;
+            saveItems(items.map(function(i) { return i.id===editing ? Object.assign({}, i, {name:editName.trim(), qty:editQty||'1', unit:editUnit, category:dc}) : i; }));
+            setEditing(null);
+        };
+
+        var togglePlannedCooked = function(recipeId) {
+            savePlannedRecipes(plannedRecipes.map(function(p) { return p.id === recipeId ? Object.assign({}, p, {cooked: !p.cooked}) : p; }));
+        };
+        var removePlanned = function(recipeId) {
+            savePlannedRecipes(plannedRecipes.filter(function(p) { return p.id !== recipeId; }));
+        };
+        var clearCookedPlanned = function() {
+            savePlannedRecipes(plannedRecipes.filter(function(p) { return !p.cooked; }));
+        };
+        var activePlanned = plannedRecipes.filter(function(p) { return !p.cooked; });
+        var cookedPlanned = plannedRecipes.filter(function(p) { return p.cooked; });
+
+        var grouped = LIST_CATEGORIES.map(function(c) {
+            var ci = items.filter(function(i) { return i.category===c.id; });
+            return Object.assign({}, c, { items: [].concat(ci.filter(function(i){return !i.checked;}), ci.filter(function(i){return i.checked;})) });
+        }).filter(function(g) { return g.items.length > 0; });
+
+        var filteredGroups = filterCat==='all' ? grouped : grouped.filter(function(g) { return g.id===filterCat; });
+        var checkedCount = items.filter(function(i){return i.checked;}).length;
+        var totalCount = items.length;
+        var suggestions = history.filter(function(h) { return !items.some(function(i) { return i.name.toLowerCase()===h.name.toLowerCase(); }); }).sort(function(a,b) { return b.count-a.count; }).slice(0,15);
+
+        return (<>
+            <header className="header">
+                <div className="header-top">
+                    <div><h1>🛒 La Liste</h1><p className="sub">{totalCount===0?'Rien à acheter!':(checkedCount+'/'+totalCount+' item'+(totalCount>1?'s':''))}</p></div>
+                    <button className={'icon-btn'+(syncing?' spinning':'')} onClick={function(){loadData();}} title="Rafraîchir">↻{offline && <span className="offline-dot"/>}</button>
+                </div>
+                {lastSync && <p className="sync-info">Sync: {lastSync.toLocaleTimeString('fr-CA')}{offline?' (hors ligne)':''}</p>}
+            </header>
+            {offline && <div className="offline-banner">📴 Mode hors ligne</div>}
+            <div className="action-bar">
+                <button className={'action-btn btn-add'+(showAdd?' active':'')} onClick={function(){setShowAdd(!showAdd);setShowHist(false);}}>{showAdd?'✕ Fermer':'＋ Ajouter'}</button>
+                <button className={'action-btn btn-hist'+(showHist?' active':'')} onClick={function(){setShowHist(!showHist);setShowAdd(false);}}>★ Fréquents</button>
+                {checkedCount>0 && <button className="action-btn btn-clear" onClick={clearChecked}>✓ Cochés ({checkedCount})</button>}
+            </div>
+            <div className={'panel'+(showAdd?' open':'')}>
+                <input ref={inputRef} type="text" placeholder="Nom de l'item..." value={newItem} onChange={function(e){handleItemInput(e.target.value);}} onKeyDown={handleKey} autoFocus />
+                <div className="form-row">
+                    <div className="form-group qty"><label className="form-label">Qté</label><input className="qty-input" type="text" value={newQty} onChange={function(e){setNewQty(e.target.value);}} onKeyDown={handleKey}/></div>
+                    <div className="form-group unit"><label className="form-label">Unité</label><select value={newUnit} onChange={function(e){setNewUnit(e.target.value);}}><option value="">—</option>{UNITS.filter(Boolean).map(function(u){return <option key={u} value={u}>{u}</option>;})}</select></div>
+                    <div className="form-group cat"><label className="form-label">Catégorie</label><select value={newCat} onChange={function(e){setNewCat(e.target.value);}}>{LIST_CATEGORIES.map(function(c){return <option key={c.id} value={c.id}>{c.emoji} {c.label}</option>;})}</select></div>
+                </div>
+                <div className="hint">💡 Catégorie auto-détectée! Virgules pour plusieurs items.</div>
+                <button className="submit-btn" onClick={addItem} disabled={!newItem.trim()}>Ajouter à la liste</button>
+            </div>
+            <div className={'panel'+(showHist?' open':'')}>
+                <p className="hist-title">★ Items fréquents</p>
+                {suggestions.length===0
+                    ? <p style={{fontSize:12,color:'#999'}}>Aucun historique encore!</p>
+                    : <div className="chip-grid">{suggestions.map(function(h,i){var cat=LIST_CAT_MAP[h.category];return(
+                        <button key={i} className="chip" style={{borderColor:cat?cat.color:'#999'}} onClick={function(){addFromHistory(h);}}>
+                            <span>{cat?cat.emoji:'🛒'}</span> {h.name} <span className="chip-count">×{h.count}</span>
+                        </button>);})}</div>}
+            </div>
+            {plannedRecipes.length > 0 && (
+                <div className="menu-banner">
+                    <div className="menu-banner-header" onClick={function(){setMenuOpen(!menuOpen);}}>
+                        <div className="menu-banner-left">
+                            <span>🍽</span>
+                            <span className="menu-banner-title">Menu</span>
+                            <span className="menu-banner-count">{activePlanned.length} à faire{cookedPlanned.length > 0 ? ' · '+cookedPlanned.length+' cuisiné'+(cookedPlanned.length>1?'s':'') : ''}</span>
+                        </div>
+                        <span className={'menu-banner-toggle'+(menuOpen?' open':'')}>▼</span>
+                    </div>
+                    {menuOpen && (
+                        <div className="menu-banner-body">
+                            {[].concat(activePlanned, cookedPlanned).map(function(pr) {
+                                return (<div key={pr.id} className={'menu-recipe'+(pr.cooked?' cooked':'')}>
+                                    <span className="menu-recipe-emoji">{pr.emoji}</span>
+                                    <div className="menu-recipe-info">
+                                        <p className="menu-recipe-name">{pr.name}</p>
+                                        <p className="menu-recipe-meta">⏱ {pr.time} min · 👤 {pr.portions} portions</p>
+                                    </div>
+                                    <button className={'menu-recipe-check'+(pr.cooked?' checked':'')} onClick={function(){togglePlannedCooked(pr.id);}}>{pr.cooked?'✓':''}</button>
+                                    <button className="menu-recipe-remove" onClick={function(){removePlanned(pr.id);}}>✕</button>
+                                </div>);
+                            })}
+                            {cookedPlanned.length > 0 && <button className="menu-clear-btn" onClick={clearCookedPlanned}>Retirer les cuisinés</button>}
+                        </div>
+                    )}
+                </div>
+            )}
+            {items.length>0 && <div className="filter-bar">
+                <button className={'filter-chip'+(filterCat==='all'?' active':'')} onClick={function(){setFilterCat('all');}}>Tout ({totalCount})</button>
+                {grouped.map(function(g){return <button key={g.id} className={'filter-chip'+(filterCat===g.id?' active':'')} style={filterCat===g.id?{background:g.color,color:'#fff'}:{}} onClick={function(){setFilterCat(g.id===filterCat?'all':g.id);}}>{g.emoji} {g.items.length}</button>;})}
+            </div>}
+            <div className="list-area">
+                {items.length===0 ? (
+                    <div className="empty-state"><div className="empty-icon">📝</div><p className="empty-text">Ta liste est vide!<br/>Va dans l'<strong>🏪 Épicerie</strong> pour ajouter des produits, ou appuie <strong>＋ Ajouter</strong>.</p></div>
+                ) : filteredGroups.map(function(group) { return (
+                    <div key={group.id} className="cat-group">
+                        <div className="cat-header" style={{borderLeftColor:group.color}}><span>{group.emoji}</span><span className="cat-label">{group.label}</span><span className="cat-count">{group.items.length}</span></div>
+                        {group.items.map(function(item) { return editing===item.id ? (
+                            <div key={item.id} className="edit-row">
+                                <input type="text" value={editName} onChange={function(e){setEditName(e.target.value);}} onKeyDown={function(e){if(e.key==='Enter')saveEdit();}} autoFocus/>
+                                <input className="edit-qty" type="text" value={editQty} onChange={function(e){setEditQty(e.target.value);}} onKeyDown={function(e){if(e.key==='Enter')saveEdit();}}/>
+                                <select value={editUnit} onChange={function(e){setEditUnit(e.target.value);}}><option value="">—</option>{UNITS.filter(Boolean).map(function(u){return <option key={u} value={u}>{u}</option>;})}</select>
+                                <button className="edit-save" onClick={saveEdit}>✓</button>
+                                <button className="edit-cancel" onClick={cancelEdit}>✕</button>
+                            </div>
+                        ) : (
+                            <SwipeItem key={item.id} onSwipeDelete={function(){removeItem(item.id);}}>
+                                <div className={'item-row'+(item.checked?' checked':'')}>
+                                    <button className={'checkbox'+(item.checked?' checked':'')} style={item.checked?{background:group.color,borderColor:group.color}:{}} onClick={function(){toggleItem(item.id);}}>{item.checked?'✓':''}</button>
+                                    <div className="item-info" onClick={function(){toggleItem(item.id);}}>
+                                        <span className="item-name">{item.name}</span>
+                                        {item.qty && !(item.qty==='1'&&!item.unit) && <span className="item-qty-badge">{item.qty}{item.unit||(item.qty!=='1'?'×':'')}</span>}
+                                    </div>
+                                    <button className="edit-btn" onClick={function(){startEdit(item);}}>✎</button>
+                                </div>
+                            </SwipeItem>
+                        ); })}
+                    </div>
+                ); })}
+            </div>
+            {items.length>0 && <div className="footer"><button className="clear-all-btn" onClick={clearAll}>🗑 Vider la liste</button></div>}
+            <div className="tab-spacer" />
+        </>);
+    }
+
+    // ═══════════════════════════════════════════
+    //  MAIN APP
+    // ═══════════════════════════════════════════
+    function App() {
+        var [tab, setTab] = useState('list');
+        var [items, setItems] = useState([]);
+        var [history, setHistory] = useState([]);
+        var [customProducts, setCustomProducts] = useState([]);
+        var [plannedRecipes, setPlannedRecipes] = useState([]);
+        var [loading, setLoading] = useState(true);
+        var [syncing, setSyncing] = useState(false);
+        var [offline, setOffline] = useState(!navigator.onLine);
+        var [lastSync, setLastSync] = useState(null);
+        var [toast, setToast] = useState({ msg:'', visible:false });
+        var versionsRef = useRef({ items:'0', history:'0', planned_recipes:'0' });
+
+        function showToastMsg(msg) {
+            setToast({ msg:msg, visible:true });
+            setTimeout(function() { setToast(function(t) { return Object.assign({}, t, {visible:false}); }); }, 2500);
+        }
+
+        useEffect(function() {
+            var goOn = function() { setOffline(false); showToastMsg('📶 En ligne!'); };
+            var goOff = function() { setOffline(true); showToastMsg('📴 Hors ligne'); };
+            window.addEventListener('online', goOn);
+            window.addEventListener('offline', goOff);
+            return function() { window.removeEventListener('online',goOn); window.removeEventListener('offline',goOff); };
+        }, []);
+
+        var loadData = useCallback(async function(silent) {
+            if (!silent) setSyncing(true);
+            try {
+                var results = await Promise.all([
+                    apiGet('items', silent ? versionsRef.current.items : null),
+                    apiGet('history', silent ? versionsRef.current.history : null),
+                ]);
+                var itRes = results[0], hiRes = results[1];
+                var changed = false;
+                if (!itRes.unchanged) {
+                    var d = Array.isArray(itRes.data) ? itRes.data : [];
+                    setItems(d); localSet('items', d);
+                    if (itRes.version) versionsRef.current.items = itRes.version;
+                    changed = true;
+                }
+                if (!hiRes.unchanged) {
+                    var d2 = Array.isArray(hiRes.data) ? hiRes.data : [];
+                    setHistory(d2); localSet('history', d2);
+                    if (hiRes.version) versionsRef.current.history = hiRes.version;
+                }
+                if (silent && changed) showToastMsg('🔄 Liste mise à jour!');
+                setLastSync(new Date()); setOffline(false);
+            } catch(e) {
+                console.error('Load error:', e);
+                setItems(localGet('items')); setHistory(localGet('history')); setOffline(true);
+            } finally { setLoading(false); setSyncing(false); }
+            // Also load custom products
+            try {
+                var cpRes = await apiGet('custom_catalog');
+                if (!cpRes.unchanged && Array.isArray(cpRes.data)) {
+                    setCustomProducts(cpRes.data); localSet('custom_catalog', cpRes.data);
+                }
+            } catch(e) { setCustomProducts(localGet('custom_catalog')); }
+            // Also load planned recipes
+            try {
+                var prRes = await apiGet('planned_recipes', silent ? versionsRef.current.planned_recipes : null);
+                if (!prRes.unchanged && Array.isArray(prRes.data)) {
+                    setPlannedRecipes(prRes.data); localSet('planned_recipes', prRes.data);
+                    if (prRes.version) versionsRef.current.planned_recipes = prRes.version;
+                }
+            } catch(e) { setPlannedRecipes(localGet('planned_recipes')); }
+        }, []);
+
+        useEffect(function() { loadData(); }, [loadData]);
+        useEffect(function() { var id = setInterval(function() { loadData(true); }, 10000); return function() { clearInterval(id); }; }, [loadData]);
+
+        var saveItems = async function(ni) {
+            setItems(ni); localSet('items', ni);
+            try { var r = await apiPost('items', ni); if (r.version) versionsRef.current.items = r.version; setLastSync(new Date()); }
+            catch(e) { showToastMsg('⚠️ Sauvegarde locale'); }
+        };
+        var saveHistory = async function(nh) {
+            setHistory(nh); localSet('history', nh);
+            try { var r = await apiPost('history', nh); if (r.version) versionsRef.current.history = r.version; } catch(e) {}
+        };
+        var trackItem = function(name, category) {
+            var lower = name.toLowerCase();
+            var ex = history.find(function(h) { return h.name.toLowerCase() === lower; });
+            var u;
+            if (ex) { u = history.map(function(h) { return h.name.toLowerCase()===lower ? Object.assign({}, h, {count:h.count+1, lastUsed:Date.now()}) : h; }); }
+            else { u = [].concat(history, [{name:name, category:category, count:1, lastUsed:Date.now()}]); }
+            u.sort(function(a,b) { return b.count-a.count; });
+            saveHistory(u.slice(0,60));
+        };
+
+        var savePlannedRecipes = async function(pr) {
+            setPlannedRecipes(pr); localSet('planned_recipes', pr);
+            try { var r = await apiPost('planned_recipes', pr); if (r.version) versionsRef.current.planned_recipes = r.version; } catch(e) {}
+        };
+        var planRecipe = function(recipe) {
+            var already = plannedRecipes.some(function(p) { return p.id === recipe.id && !p.cooked; });
+            if (already) return;
+            var entry = { id: recipe.id, name: recipe.name, emoji: recipe.emoji, portions: recipe.portions, time: recipe.time, addedAt: Date.now(), cooked: false };
+            savePlannedRecipes([].concat(plannedRecipes.filter(function(p) { return p.id !== recipe.id; }), [entry]));
+        };
+
+        var addItemFromStore = function(name, listCategory) {
+            var cat = listCategory || autoCategorize(name) || 'autre';
+            saveItems([].concat(items, [{id:Date.now().toString(), name:name, qty:'1', unit:'', category:cat, checked:false, addedAt:Date.now()}]));
+            trackItem(name, cat);
+        };
+
+        var addCustomProduct = async function(name, catId, subId) {
+            var updated = [].concat(customProducts, [{name:name, catId:catId, subId:subId}]);
+            setCustomProducts(updated); localSet('custom_catalog', updated);
+            try { await apiPost('custom_catalog', updated); } catch(e) {}
+        };
+
+        if (loading) return <div className="loading"><div className="spinner" /><p>Chargement...</p></div>;
+
+        return (<>
+            <div className={'toast'+(toast.visible?' visible':'')}>{toast.msg}</div>
+
+            {tab === 'list' && (
+                <ListView
+                    items={items} history={history}
+                    plannedRecipes={plannedRecipes} savePlannedRecipes={savePlannedRecipes}
+                    saveItems={saveItems} saveHistory={saveHistory} trackItem={trackItem}
+                    loadData={loadData} syncing={syncing} offline={offline} lastSync={lastSync}
+                    showToastMsg={showToastMsg}
+                />
+            )}
+
+            {tab === 'store' && (
+                <StoreView
+                    items={items}
+                    onAddItem={addItemFromStore}
+                    customProducts={customProducts}
+                    onAddCustomProduct={addCustomProduct}
+                    showToastMsg={showToastMsg}
+                />
+            )}
+
+            {tab === 'recipes' && (
+                <RecipeView
+                    items={items}
+                    onPlanRecipe={planRecipe}
+                    onAddItems={function(ingredientList) {
+                        if (!ingredientList || ingredientList.length === 0) return;
+                        var newItems = items.slice();
+                        var toTrack = [];
+                        ingredientList.forEach(function(ing) {
+                            var nameLow = ing.name.toLowerCase();
+                            var exists = newItems.some(function(it) { return it.name.toLowerCase() === nameLow; });
+                            if (!exists) {
+                                var cat = autoCategorize(ing.name) || 'autre';
+                                newItems.push({
+                                    id: 'rec' + Date.now() + Math.random().toString(36).substr(2,6),
+                                    name: ing.name,
+                                    qty: ing.qty || '1',
+                                    unit: ing.unit || '',
+                                    checked: false,
+                                    category: cat,
+                                    addedAt: Date.now()
+                                });
+                                toTrack.push({ name: ing.name, category: cat });
+                            }
+                        });
+                        if (newItems.length > items.length) {
+                            saveItems(newItems);
+                            // Batch history update — only track the last one to avoid stale closure issues
+                            if (toTrack.length > 0) {
+                                var updH = history.slice();
+                                toTrack.forEach(function(t) {
+                                    var lower = t.name.toLowerCase();
+                                    var found = false;
+                                    updH = updH.map(function(h) {
+                                        if (h.name.toLowerCase() === lower) { found = true; return Object.assign({}, h, {count:h.count+1, lastUsed:Date.now()}); }
+                                        return h;
+                                    });
+                                    if (!found) updH.push({name:t.name, category:t.category, count:1, lastUsed:Date.now()});
+                                });
+                                updH.sort(function(a,b){return b.count-a.count;});
+                                saveHistory(updH.slice(0,60));
+                            }
+                        }
+                    }}
+                    showToastMsg={showToastMsg}
+                />
+            )}
+
+            <div className="tab-bar">
+                <button className={'tab'+(tab==='list'?' active':'')} onClick={function(){setTab('list');}}>
+                    <span className="tab-icon">📋</span>
+                    <span className="tab-label">Liste{items.length > 0 ? ' ('+items.length+')' : ''}</span>
+                </button>
+                <button className={'tab'+(tab==='recipes'?' active':'')} onClick={function(){setTab('recipes');}}>
+                    <span className="tab-icon">👨‍🍳</span>
+                    <span className="tab-label">Recettes</span>
+                </button>
+                <button className={'tab'+(tab==='store'?' active':'')} onClick={function(){setTab('store');}}>
+                    <span className="tab-icon">🏪</span>
+                    <span className="tab-label">Épicerie</span>
+                </button>
+            </div>
+        </>);
+    }
+
+    ReactDOM.createRoot(document.getElementById('app')).render(<App />);
+    if ('serviceWorker' in navigator) { navigator.serviceWorker.register('./sw.js').catch(function(){}); }
+    </script>
+</body>
+</html>
